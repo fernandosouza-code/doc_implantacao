@@ -107,6 +107,7 @@ body{font-family:'Geist',sans-serif;background:#f0f2fa;color:var(--text);display
 .f input:focus,.f select:focus,.f textarea:focus{outline:none;border-color:var(--blue);background:#fff}
 .f input:disabled,.f select:disabled,.f textarea:disabled{opacity:0.6;background:var(--gray100);cursor:not-allowed}
 .f textarea{resize:vertical;min-height:64px}
+.f textarea.auto-grow{overflow-y:hidden;min-height:120px}
 .tbl-wrap{overflow-x:auto;margin-top:4px}
 table.itbl{width:100%;border-collapse:collapse;font-size:12px}
 table.itbl th{font-size:11px;font-weight:500;color:var(--text3);text-align:left;padding:6px 8px;border-bottom:1px solid var(--gray200);background:var(--gray50)}
@@ -578,7 +579,7 @@ table.g tr.task-tr:hover td{background:var(--gray50)}
           <div class="cost-card neg" id="cs-dif-card"><div class="cost-label">Déficit</div><div class="cost-value" id="cs-dif">R$ 0,00</div></div>
         </div>
         <div class="fg c1" style="margin-top:14px">
-          <div class="f"><label>Observações</label><textarea id="c-obs" onchange="saveF()"></textarea></div>
+          <div class="f"><label>Observações</label><textarea id="c-obs" class="auto-grow" onchange="saveF()" oninput="autoGrow(this)"></textarea></div>
         </div>
       </div>
     </div>
@@ -1216,7 +1217,7 @@ function syncFormFields() {
   ['nome','resp','pat','prod','data','prazo','crit','entrega'].forEach(k=>set('f-'+k,d[k]));
   set('f-statusMapa', d.statusMapa || 'Iniciado');
   ['total','tipo','atende','obscompat','custom'].forEach(k=>set('fr-'+k,d['fr'+k.charAt(0).toUpperCase()+k.slice(1)]));
-  set('c-obs',d.cObs);
+  set('c-obs',d.cObs); autoGrow(document.getElementById('c-obs'));
   renderStk(); renderMatriz(); renderEnvios(); renderBases(); renderRisks(); renderCosts(); renderFrPlanilha();
 }
  
@@ -1997,6 +1998,9 @@ function exportPDF(mode='interno'){
     .tc.pos{background:#E1F5EE}.tc.pos .tc-val{color:#008a79}
     .tc.neg{background:#fff0ee}.tc.neg .tc-val{color:#cc3828}
     pre{white-space:pre-wrap;font-family:Arial;font-size:11px}
+    .obs-block{margin-top:12px;border:1px solid #dde0ee;border-radius:6px;padding:10px 12px;break-inside:auto;page-break-inside:auto}
+    .obs-title{font-size:10px;color:#5a6080;font-weight:600;margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em}
+    .obs-text{font-size:11px;white-space:pre-wrap;word-wrap:break-word;overflow-wrap:anywhere;line-height:1.5}
     .legend{display:flex;gap:16px;margin-bottom:8px;font-size:10px;color:#5a6080}
     .leg-sq{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:3px;vertical-align:middle}
     .footer{margin-top:32px;font-size:10px;color:#9399bb;border-top:1px solid #eef0f7;padding-top:8px;text-align:center}
@@ -2025,6 +2029,13 @@ function exportPDF(mode='interno'){
  
   if(!isCliente){
     body+=`${sec('Custos da implantação')}<table><thead><tr><th>Descrição</th><th>Categoria</th><th>Status</th><th style="text-align:right">Valor</th><th>Data</th></tr></thead><tbody>${cH}</tbody></table><div class="totals"><div class="tc"><div class="tc-label">Total custos</div><div class="tc-val">${brl(custos)}</div></div><div class="tc nav"><div class="tc-label">Valor de adesão</div><div class="tc-val">${brl(adesao)}</div></div><div class="tc ${dif>=0?'pos':'neg'}"><div class="tc-label">${dif>=0?'Saldo positivo':'Déficit'}</div><div class="tc-val">${brl(Math.abs(dif))}</div></div></div>`;
+    // Observações dos custos: texto completo, com quebras de linha preservadas
+    const cObsEl=document.getElementById('c-obs');
+    const cObsTxt=(cObsEl?cObsEl.value:(d.cObs||''))||'';
+    if(cObsTxt.trim()){
+      const cObsSafe=cObsTxt.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      body+=`<div class="obs-block"><div class="obs-title">Observações</div><div class="obs-text">${cObsSafe}</div></div>`;
+    }
   }
  
   body+=`<div class="footer">Cobli · Field Engineering · Documento gerado automaticamente</div>`;
@@ -2119,6 +2130,19 @@ function hideWelcomeScreen() {
  
 /* ─── BOOT ─── */
 init();
+
+/* ─── Observações de custos: campo cresce com o texto ─── */
+function autoGrow(el){
+  if(!el||!el.offsetParent) return;
+  el.style.height='auto';
+  el.style.height=(el.scrollHeight+2)+'px';
+}
+(function(){
+  const el=document.getElementById('c-obs');
+  if(!el||!window.ResizeObserver) return;
+  let lastW=0;
+  new ResizeObserver(()=>{ if(el.offsetWidth!==lastW){ lastW=el.offsetWidth; autoGrow(el); } }).observe(el);
+})();
 </script>
 </body>
 </html>
